@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clinical Trials Tracker — Long COVID & Related Conditions</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f0f4f8;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --text-2: #64748b;
+      --primary: #0891b2;
+      --primary-dark: #0e7490;
+      --primary-light: #e0f2fe;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #0c4a6e 0%, #0891b2 100%);
+      color: #fff;
+      padding: 2rem 1.5rem 1.75rem;
+      text-align: center;
+    }
+    header h1 { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.02em; }
+    header .subtitle { margin-top: 0.5rem; opacity: 0.85; font-size: 0.9rem; line-height: 1.5; }
+    header .source-note { margin-top: 0.4rem; opacity: 0.65; font-size: 0.75rem; }
+
+    /* ── Layout ── */
+    main { max-width: 1060px; margin: 0 auto; padding: 1.5rem; }
+
+    /* ── Tabs ── */
+    .tabs {
+      display: flex;
+      gap: 0.375rem;
+      flex-wrap: wrap;
+      background: var(--surface);
+      padding: 0.5rem;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: 1.25rem;
+    }
+    .tab {
+      padding: 0.45rem 0.9rem;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+      background: transparent;
+      color: var(--text-2);
+      transition: background 0.12s, color 0.12s;
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      white-space: nowrap;
+    }
+    .tab:hover { background: var(--bg); color: var(--text); }
+    .tab.active { background: var(--primary); color: #fff; }
+    .tab .badge {
+      font-size: 0.7rem;
+      padding: 0.1rem 0.4rem;
+      border-radius: 9px;
+      background: rgba(255,255,255,0.28);
+      font-weight: 600;
+    }
+    .tab:not(.active) .badge {
+      background: var(--border);
+      color: var(--text-2);
+    }
+    .loading-dot {
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: blink 0.8s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:0.4;transform:scale(1)} 50%{opacity:1;transform:scale(1.3)} }
+
+    /* ── Filters ── */
+    .filters {
+      display: flex;
+      gap: 0.625rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    .filter-select, .search-input {
+      padding: 0.45rem 0.7rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.85rem;
+      background: var(--surface);
+      color: var(--text);
+      outline: none;
+    }
+    .filter-select:focus, .search-input:focus { border-color: var(--primary); }
+    .search-input { flex: 1; min-width: 180px; }
+
+    /* ── Stats bar ── */
+    .stats-bar {
+      font-size: 0.82rem;
+      color: var(--text-2);
+      margin-bottom: 1rem;
+    }
+
+    /* ── Cards ── */
+    .cards { display: flex; flex-direction: column; gap: 0.875rem; }
+
+    .trial-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      transition: box-shadow 0.15s;
+    }
+    .trial-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.07); }
+
+    /* card header row */
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.75rem;
+      margin-bottom: 0.6rem;
+    }
+    .cond-tags { display: flex; gap: 0.3rem; flex-wrap: wrap; }
+    .cond-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      padding: 0.18rem 0.45rem;
+      border-radius: 4px;
+    }
+    .phase-pill {
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 0.2rem 0.55rem;
+      border-radius: 4px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .ph-1    { background:#f1f5f9; color:#475569; }
+    .ph-e1   { background:#fef9c3; color:#854d0e; }
+    .ph-2    { background:#dbeafe; color:#1d4ed8; }
+    .ph-3    { background:#dcfce7; color:#166534; }
+    .ph-4    { background:#ccfbf1; color:#0f766e; }
+    .ph-na   { background:#f3e8ff; color:#7e22ce; }
+    .ph-obs  { background:#fde68a; color:#92400e; }
+
+    /* title */
+    .trial-title {
+      font-size: 1rem;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 0.875rem;
+    }
+    .trial-title a { color: var(--text); text-decoration: none; }
+    .trial-title a:hover { color: var(--primary); text-decoration: underline; }
+
+    /* info rows */
+    .info-rows { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .info-row { display: flex; gap: 0.5rem; font-size: 0.855rem; align-items: flex-start; }
+    .info-icon { width: 1.2rem; flex-shrink: 0; text-align: center; line-height: 1.4; }
+    .info-body { flex: 1; }
+    .info-lbl { display: block; font-size: 0.73rem; color: var(--text-2); margin-bottom: 0.1rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+    .info-val { color: var(--text); line-height: 1.45; }
+    .info-val a { color: var(--primary); }
+
+    .summary-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      color: var(--text-2);
+      line-height: 1.55;
+    }
+
+    /* eligibility expandable */
+    details {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 0.75rem;
+    }
+    summary {
+      padding: 0.55rem 0.75rem;
+      font-size: 0.78rem;
+      color: var(--text-2);
+      background: var(--bg);
+      cursor: pointer;
+      user-select: none;
+      list-style: none;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: '▶  '; font-size: 0.6rem; }
+    details[open] summary::before { content: '▼  '; }
+    .elig-body {
+      padding: 0.75rem;
+      font-size: 0.79rem;
+      white-space: pre-wrap;
+      font-family: inherit;
+      line-height: 1.65;
+      color: var(--text-2);
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    /* card footer */
+    .card-foot {
+      display: flex;
+      justify-content: flex-end;
+      padding-top: 0.75rem;
+      border-top: 1px solid var(--border);
+    }
+    .ct-btn {
+      display: inline-block;
+      padding: 0.45rem 0.9rem;
+      background: var(--primary);
+      color: #fff;
+      text-decoration: none;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      transition: background 0.12s;
+    }
+    .ct-btn:hover { background: var(--primary-dark); }
+
+    /* skeleton */
+    .skel-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+    }
+    .skel-line {
+      height: 0.9rem;
+      border-radius: 4px;
+      margin-bottom: 0.65rem;
+      background: linear-gradient(90deg, #e2e8f0 25%, #f5f8fa 50%, #e2e8f0 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer { from{background-position:200% 0} to{background-position:-200% 0} }
+
+    /* empty / error */
+    .empty { text-align: center; padding: 3rem 1rem; color: var(--text-2); font-size: 0.95rem; }
+
+    /* load more */
+    .load-more { text-align: center; margin-top: 1.25rem; }
+    .load-more-btn {
+      padding: 0.55rem 1.4rem;
+      border: 1.5px solid var(--primary);
+      background: transparent;
+      color: var(--primary);
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 500;
+      transition: background 0.12s;
+    }
+    .load-more-btn:hover { background: var(--primary-light); }
+    .load-more-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    @media (max-width: 600px) {
+      header h1 { font-size: 1.4rem; }
+      main { padding: 1rem; }
+      .tab { font-size: 0.78rem; padding: 0.4rem 0.65rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Clinical Trials Tracker</h1>
+  <p class="subtitle">Currently recruiting trials for Long COVID · ME/CFS · POTS · MCAS · hEDS · HSD</p>
+  <p class="source-note">Live data from ClinicalTrials.gov · Refreshed each visit</p>
+</header>
+
+<main>
+  <div class="tabs" id="tabs"></div>
+
+  <div class="filters">
+    <select class="filter-select" id="phaseFilter" onchange="applyFilters()">
+      <option value="">All Phases</option>
+      <option value="PHASE1">Phase 1</option>
+      <option value="PHASE2">Phase 2</option>
+      <option value="PHASE3">Phase 3</option>
+      <option value="PHASE4">Phase 4</option>
+      <option value="EARLY_PHASE1">Early Phase 1</option>
+      <option value="NA">N/A / Observational</option>
+    </select>
+    <select class="filter-select" id="countryFilter" onchange="applyFilters()">
+      <option value="">All Countries</option>
+    </select>
+    <input
+      type="search"
+      class="search-input"
+      id="searchInput"
+      placeholder="Search by title or sponsor…"
+      oninput="applyFilters()"
+    />
+  </div>
+
+  <div class="stats-bar" id="statsBar"></div>
+  <div class="cards" id="cards"></div>
+  <div class="load-more" id="loadMoreArea"></div>
+</main>
+
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+// Configuration
+// ─────────────────────────────────────────────────────────────────────────────
+const CONDITIONS = [
+  {
+    id: 'long-covid',
+    label: 'Long COVID',
+    color: '#1d4ed8',
+    bg: '#dbeafe',
+    // Essie expression — searches condition field and keywords
+    q: '"Long COVID" OR PASC OR "Post-Acute Sequelae" OR "Post-COVID"',
+  },
+  {
+    id: 'mecfs',
+    label: 'ME/CFS',
+    color: '#6d28d9',
+    bg: '#ede9fe',
+    q: '"Myalgic Encephalomyelitis" OR "Chronic Fatigue Syndrome"',
+  },
+  {
+    id: 'pots',
+    label: 'POTS',
+    color: '#0369a1',
+    bg: '#e0f2fe',
+    q: '"Postural Orthostatic Tachycardia" OR "postural tachycardia syndrome"',
+  },
+  {
+    id: 'mcas',
+    label: 'MCAS',
+    color: '#b45309',
+    bg: '#fef3c7',
+    q: '"Mast Cell Activation Syndrome" OR "Mast Cell Activation Disorder"',
+  },
+  {
+    id: 'heds',
+    label: 'hEDS',
+    color: '#9d174d',
+    bg: '#fce7f3',
+    q: '"hypermobile Ehlers-Danlos" OR "Ehlers-Danlos Syndrome, Hypermobility Type" OR "Ehlers-Danlos Syndrome Hypermobile"',
+  },
+  {
+    id: 'hsd',
+    label: 'HSD',
+    color: '#065f46',
+    bg: '#d1fae5',
+    q: '"Hypermobility Spectrum Disorder"',
+  },
+];
+
+const API_BASE  = 'https://clinicaltrials.gov/api/v2/studies';
+const PAGE_SIZE = 50;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────────────────────────────────────
+const allTrials     = new Map();  // nctId → { study, matchedConditions: Set<id> }
+const nextTokens    = {};         // condId → nextPageToken string
+const loadingSet    = new Set();  // condIds currently in-flight
+let   activeTab     = 'all';
+let   filters       = { phase: '', country: '', search: '' };
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+
+function condCfg(id) { return CONDITIONS.find(c => c.id === id) || {}; }
+
+function phaseInfo(phases) {
+  if (!phases?.length) return { label: 'N/A', css: 'ph-na' };
+  const map = {
+    PHASE1: ['Phase 1','ph-1'], PHASE2: ['Phase 2','ph-2'],
+    PHASE3: ['Phase 3','ph-3'], PHASE4: ['Phase 4','ph-4'],
+    EARLY_PHASE1: ['Early Phase 1','ph-e1'], NA: ['N/A','ph-na'],
+  };
+  const [lbl, css] = map[phases[0]] ?? [phases[0], 'ph-na'];
+  return { label: lbl, css };
+}
+
+function locSummary(clModule) {
+  const locs = clModule?.locations ?? [];
+  if (!locs.length) return { count: 0, countries: [], str: 'No locations listed' };
+  const countries = [...new Set(locs.map(l => l.country).filter(Boolean))].sort();
+  const countStr = `${locs.length} site${locs.length !== 1 ? 's' : ''}`;
+  const countryStr = countries.length > 4
+    ? countries.slice(0,3).join(', ') + ` +${countries.length - 3} more`
+    : countries.join(', ');
+  return { count: locs.length, countries, str: countryStr ? `${countStr} · ${countryStr}` : countStr };
+}
+
+function firstContact(clModule) {
+  return clModule?.centralContacts?.[0] ?? null;
+}
+
+function eligSummary(eligModule) {
+  if (!eligModule) return '';
+  const parts = [];
+  const min = eligModule.minimumAge;
+  const max = eligModule.maximumAge;
+  if (min && min !== 'N/A' && max && max !== 'N/A') parts.push(`${min}–${max}`);
+  else if (min && min !== 'N/A') parts.push(`${min}+`);
+  else if (max && max !== 'N/A') parts.push(`Up to ${max}`);
+  if (eligModule.sex && eligModule.sex !== 'ALL') {
+    parts.push(eligModule.sex === 'FEMALE' ? 'Female only' : 'Male only');
+  }
+  return parts.join(' · ');
+}
+
+function getFiltered() {
+  let list = [...allTrials.values()];
+
+  if (activeTab !== 'all') {
+    list = list.filter(t => t.matchedConditions.has(activeTab));
+  }
+  if (filters.phase) {
+    list = list.filter(t => {
+      const phases = t.study.protocolSection?.designModule?.phases ?? [];
+      if (filters.phase === 'NA') {
+        return phases.length === 0 || phases.includes('NA');
+      }
+      return phases.includes(filters.phase);
+    });
+  }
+  if (filters.country) {
+    list = list.filter(t => {
+      const locs = t.study.protocolSection?.contactsLocationsModule?.locations ?? [];
+      return locs.some(l => l.country === filters.country);
+    });
+  }
+  if (filters.search) {
+    const q = filters.search.toLowerCase();
+    list = list.filter(t => {
+      const ps = t.study.protocolSection;
+      const title   = (ps?.identificationModule?.briefTitle ?? '').toLowerCase();
+      const sponsor = (ps?.sponsorCollaboratorsModule?.leadSponsor?.name ?? '').toLowerCase();
+      return title.includes(q) || sponsor.includes(q);
+    });
+  }
+  return list;
+}
+
+function tabCount(id) {
+  if (id === 'all') return allTrials.size;
+  return [...allTrials.values()].filter(t => t.matchedConditions.has(id)).length;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Fetch
+// ─────────────────────────────────────────────────────────────────────────────
+async function fetchCond(cond, pageToken = null) {
+  loadingSet.add(cond.id);
+  renderTabs();
+
+  try {
+    const params = new URLSearchParams({
+      'query.cond'          : cond.q,
+      'filter.overallStatus': 'RECRUITING',
+      pageSize              : String(PAGE_SIZE),
+      format                : 'json',
+    });
+    if (pageToken) params.set('pageToken', pageToken);
+
+    const res = await fetch(`${API_BASE}?${params}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    for (const study of (data.studies ?? [])) {
+      const nctId = study.protocolSection?.identificationModule?.nctId;
+      if (!nctId) continue;
+      if (allTrials.has(nctId)) {
+        allTrials.get(nctId).matchedConditions.add(cond.id);
+      } else {
+        allTrials.set(nctId, { study, matchedConditions: new Set([cond.id]) });
+      }
+    }
+
+    if (data.nextPageToken) nextTokens[cond.id] = data.nextPageToken;
+    else delete nextTokens[cond.id];
+
+    refreshCountryFilter();
+  } catch (err) {
+    console.error(`[ClinicalTrials] Failed for ${cond.label}:`, err);
+  }
+
+  loadingSet.delete(cond.id);
+  render();
+}
+
+function loadAll() {
+  for (const cond of CONDITIONS) fetchCond(cond);
+}
+
+async function loadMore() {
+  const btn = document.querySelector('.load-more-btn');
+  if (btn) btn.disabled = true;
+
+  if (activeTab === 'all') {
+    await Promise.all(
+      CONDITIONS
+        .filter(c => nextTokens[c.id])
+        .map(c => fetchCond(c, nextTokens[c.id]))
+    );
+  } else {
+    const token = nextTokens[activeTab];
+    const cond  = CONDITIONS.find(c => c.id === activeTab);
+    if (cond && token) await fetchCond(cond, token);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Country filter
+// ─────────────────────────────────────────────────────────────────────────────
+function refreshCountryFilter() {
+  const countries = new Set();
+  for (const { study } of allTrials.values()) {
+    const locs = study.protocolSection?.contactsLocationsModule?.locations ?? [];
+    locs.forEach(l => { if (l.country) countries.add(l.country); });
+  }
+  const sel = document.getElementById('countryFilter');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All Countries</option>';
+  [...countries].sort().forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c; opt.textContent = c;
+    if (c === cur) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Render
+// ─────────────────────────────────────────────────────────────────────────────
+function render() {
+  renderTabs();
+  renderStats();
+  renderCards();
+}
+
+function renderTabs() {
+  const tabs = [{ id: 'all', label: 'All' }, ...CONDITIONS];
+  document.getElementById('tabs').innerHTML = tabs.map(t => {
+    const count   = tabCount(t.id);
+    const loading = t.id !== 'all' && loadingSet.has(t.id);
+    return `<button class="tab${activeTab === t.id ? ' active' : ''}" onclick="setTab('${t.id}')">
+      ${esc(t.label)}
+      ${count > 0 ? `<span class="badge">${count}</span>` : ''}
+      ${loading ? '<span class="loading-dot"></span>' : ''}
+    </button>`;
+  }).join('');
+}
+
+function renderStats() {
+  const filtered = getFiltered();
+  const total    = allTrials.size;
+  let msg = `${filtered.length} trial${filtered.length !== 1 ? 's' : ''} shown`;
+  const isFiltered = activeTab !== 'all' || filters.phase || filters.country || filters.search;
+  if (isFiltered) msg += ` (${total} total loaded)`;
+  if (loadingSet.size > 0) {
+    msg += ` · Loading ${[...loadingSet].map(id => condCfg(id).label).join(', ')}…`;
+  }
+  document.getElementById('statsBar').textContent = msg;
+}
+
+function renderCards() {
+  const cardsEl    = document.getElementById('cards');
+  const loadMoreEl = document.getElementById('loadMoreArea');
+  const filtered   = getFiltered();
+
+  // Still loading, nothing yet
+  if (filtered.length === 0 && loadingSet.size > 0) {
+    cardsEl.innerHTML = [1,2,3].map(() => `
+      <div class="skel-card">
+        <div class="skel-line" style="width:55%;height:.65rem"></div>
+        <div class="skel-line" style="width:80%;height:1rem;margin-bottom:1rem"></div>
+        <div class="skel-line" style="width:40%"></div>
+        <div class="skel-line" style="width:65%"></div>
+        <div class="skel-line" style="width:50%"></div>
+      </div>`).join('');
+    loadMoreEl.innerHTML = '';
+    return;
+  }
+
+  if (filtered.length === 0) {
+    cardsEl.innerHTML = '<div class="empty">No recruiting trials found for the current filters.</div>';
+    loadMoreEl.innerHTML = '';
+    return;
+  }
+
+  cardsEl.innerHTML = filtered.map(renderCard).join('');
+
+  // Load more
+  const hasMore = activeTab === 'all'
+    ? Object.keys(nextTokens).length > 0
+    : !!nextTokens[activeTab];
+  loadMoreEl.innerHTML = hasMore
+    ? '<button class="load-more-btn" onclick="loadMore()">Load more trials</button>'
+    : '';
+}
+
+function renderCard({ study, matchedConditions }) {
+  const ps  = study.protocolSection;
+  const id  = ps?.identificationModule;
+  const sp  = ps?.sponsorCollaboratorsModule;
+  const des = ps?.descriptionModule;
+  const dsn = ps?.designModule;
+  const elig= ps?.eligibilityModule;
+  const cl  = ps?.contactsLocationsModule;
+
+  const nctId     = id?.nctId ?? '';
+  const title     = id?.briefTitle ?? 'Untitled Study';
+  const ctUrl     = `https://clinicaltrials.gov/study/${nctId}`;
+  const phases    = dsn?.phases ?? [];
+  const studyType = dsn?.studyType ?? '';
+  const sponsor   = sp?.leadSponsor?.name ?? '';
+  const summary   = des?.briefSummary ?? '';
+  const { label: phLabel, css: phCss } = phaseInfo(phases);
+  const phaseLine = studyType === 'OBSERVATIONAL'
+    ? `<span class="phase-pill ph-obs">Observational</span>`
+    : `<span class="phase-pill ${phCss}">${esc(phLabel)}</span>`;
+
+  // Condition tags
+  const tags = [...matchedConditions].map(cid => {
+    const cfg = condCfg(cid);
+    return `<span class="cond-tag" style="background:${cfg.bg};color:${cfg.color}">${esc(cfg.label)}</span>`;
+  }).join('');
+
+  // Eligibility
+  const eligLine = eligSummary(elig);
+  const eligText = elig?.eligibilityCriteria ?? '';
+
+  // Locations
+  const loc = locSummary(cl);
+
+  // Contact
+  const contact = firstContact(cl);
+  let contactHtml;
+  if (contact) {
+    const parts = [
+      contact.name ? esc(contact.name) : '',
+      contact.email ? `<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>` : '',
+      contact.phone ? esc(contact.phone) : '',
+    ].filter(Boolean);
+    contactHtml = parts.join(' · ');
+  } else {
+    contactHtml = '<span style="color:var(--text-2)">See ClinicalTrials.gov for contact info</span>';
+  }
+
+  // NCT badge
+  const nctBadge = nctId
+    ? `<span style="font-size:.72rem;color:var(--text-2);margin-left:.4rem;font-weight:400">${esc(nctId)}</span>`
+    : '';
+
+  return `
+<div class="trial-card">
+  <div class="card-top">
+    <div class="cond-tags">${tags}</div>
+    ${phaseLine}
+  </div>
+
+  <h3 class="trial-title">
+    <a href="${ctUrl}" target="_blank" rel="noopener noreferrer">${esc(title)}</a>${nctBadge}
+  </h3>
+
+  <div class="info-rows">
+    ${summary ? `
+    <div class="info-row">
+      <span class="info-icon">📋</span>
+      <div class="info-body">
+        <span class="info-lbl">Research question</span>
+        <span class="info-val summary-clamp">${esc(summary)}</span>
+      </div>
+    </div>` : ''}
+
+    <div class="info-row">
+      <span class="info-icon">🏥</span>
+      <div class="info-body">
+        <span class="info-lbl">Lead sponsor</span>
+        <span class="info-val">${sponsor ? esc(sponsor) : '<em style="color:var(--text-2)">Not listed</em>'}</span>
+      </div>
+    </div>
+
+    ${eligLine ? `
+    <div class="info-row">
+      <span class="info-icon">👤</span>
+      <div class="info-body">
+        <span class="info-lbl">Basic eligibility</span>
+        <span class="info-val">${esc(eligLine)}</span>
+      </div>
+    </div>` : ''}
+
+    <div class="info-row">
+      <span class="info-icon">📍</span>
+      <div class="info-body">
+        <span class="info-lbl">Locations</span>
+        <span class="info-val">${esc(loc.str)}</span>
+      </div>
+    </div>
+
+    <div class="info-row">
+      <span class="info-icon">📞</span>
+      <div class="info-body">
+        <span class="info-lbl">Contact</span>
+        <span class="info-val">${contactHtml}</span>
+      </div>
+    </div>
+  </div>
+
+  ${eligText ? `
+  <details>
+    <summary>Full eligibility criteria</summary>
+    <div class="elig-body">${esc(eligText)}</div>
+  </details>` : ''}
+
+  <div class="card-foot">
+    <a href="${ctUrl}" target="_blank" rel="noopener noreferrer" class="ct-btn">
+      View on ClinicalTrials.gov →
+    </a>
+  </div>
+</div>`;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Actions
+// ─────────────────────────────────────────────────────────────────────────────
+function setTab(id) {
+  activeTab = id;
+  render();
+}
+
+function applyFilters() {
+  filters.phase   = document.getElementById('phaseFilter').value;
+  filters.country = document.getElementById('countryFilter').value;
+  filters.search  = document.getElementById('searchInput').value;
+  renderCards();
+  renderStats();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Boot
+// ─────────────────────────────────────────────────────────────────────────────
+render();   // draw skeleton immediately
+loadAll();  // fire all 6 fetches in parallel
+</script>
+</body>
+</html>
